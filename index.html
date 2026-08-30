@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#1e2524">
+  <title>Mawari Atelier｜迴身衣研所</title>
+  <meta name="description" content="在立體人台上自由搭配帽子、上衣、褲子與裙子，從各個角度檢視你的造型。">
+  <link rel="stylesheet" href="./styles/main.css">
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.185.1/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.185.1/examples/jsm/"
+    }
+  }
+  </script>
+</head>
+<body>
+  <a class="skip-link" href="#studio">跳到立體試衣區</a>
+  <div class="app-shell">
+    <header class="masthead">
+      <a class="brand" href="./" aria-label="Mawari Atelier 首頁">
+        <span class="brand__seal" aria-hidden="true">廻</span>
+        <span class="brand__copy"><b>Mawari Atelier</b><small>迴身衣研所</small></span>
+      </a>
+
+      <p class="masthead__note"><span>FITTING SESSION</span><b>№ 01</b></p>
+
+      <div class="segmented" role="group" aria-label="選擇模特">
+        <button type="button" data-mannequin="woman" aria-pressed="true">女性</button>
+        <button type="button" data-mannequin="man" aria-pressed="false">男性</button>
+      </div>
+
+      <button class="quiet-button" type="button" data-action="reset-camera">
+        <span aria-hidden="true">◎</span> 重設視角
+      </button>
+    </header>
+
+    <main class="workspace">
+      <aside class="panel wardrobe" aria-labelledby="wardrobe-title">
+        <div class="panel__heading">
+          <p class="eyebrow">Wardrobe / 衣櫥</p>
+          <h1 id="wardrobe-title">挑一件，<br>試一個輪廓。</h1>
+        </div>
+
+        <div class="category-tabs" role="tablist" aria-label="服飾分類">
+          <button type="button" role="tab" data-category="headwear" aria-selected="false">帽子</button>
+          <button type="button" role="tab" data-category="top" aria-selected="true">上衣</button>
+          <button type="button" role="tab" data-category="bottom" aria-selected="false">褲子</button>
+          <button type="button" role="tab" data-category="skirt" aria-selected="false">裙子</button>
+        </div>
+
+        <section class="catalog-section" aria-labelledby="collection-title">
+          <div class="section-line">
+            <h2 id="collection-title">Atelier collection</h2>
+            <span>8 items</span>
+          </div>
+          <div class="catalog" data-role="catalog" aria-label="可選單品"></div>
+          <p class="empty-state" data-role="catalog-empty" hidden>這個分類還沒有單品。從 Unsplash 搜尋，或上傳透明背景圖片。</p>
+        </section>
+
+        <details class="source-drawer">
+          <summary>從 Unsplash 尋找單品</summary>
+          <div class="source-drawer__body">
+            <p>開發者示範功能。Access Key 只保留於目前頁面記憶體，請勿輸入 Secret Key。</p>
+            <form class="search-form" data-role="unsplash-form">
+              <label for="unsplash-key">Access Key</label>
+              <input id="unsplash-key" data-role="unsplash-key" type="password" autocomplete="off" spellcheck="false" placeholder="只在此頁使用">
+              <label for="unsplash-query">服飾關鍵字</label>
+              <input id="unsplash-query" data-role="unsplash-query" type="search" autocomplete="off" placeholder="例如 linen shirt">
+              <button class="primary-button" data-role="unsplash-submit" type="submit">搜尋單品</button>
+            </form>
+          </div>
+        </details>
+
+        <div class="upload-block">
+          <p><b>自己的單品</b><span>PNG 效果最佳 · 最大 8 MiB</span></p>
+          <label class="upload-button" for="upload-input">上傳圖片</label>
+          <input id="upload-input" data-role="upload-input" class="visually-hidden" type="file" accept="image/png,image/jpeg,image/webp">
+        </div>
+      </aside>
+
+      <section class="studio" id="studio" aria-labelledby="studio-title">
+        <div class="studio__header">
+          <div>
+            <p class="eyebrow">Three-dimensional fitting room</p>
+            <h2 id="studio-title">全身試衣台</h2>
+          </div>
+          <p><kbd>拖曳</kbd> 旋轉　<kbd>滾輪</kbd> 縮放</p>
+        </div>
+
+        <div class="canvas-frame">
+          <canvas id="studio-canvas" aria-label="可旋轉與縮放的立體全身模特"></canvas>
+          <div class="orbit-guide" aria-hidden="true"><span>360°</span></div>
+          <div class="axis-note axis-note--left" aria-hidden="true">FRONT</div>
+          <div class="axis-note axis-note--right" aria-hidden="true">BACK</div>
+          <div class="fatal-error" data-role="fatal-error" role="alert" hidden></div>
+        </div>
+
+        <footer class="studio__footer">
+          <p class="status-line" data-role="status" aria-live="polite">選一件單品，開始你的穿搭。</p>
+          <p class="attribution" data-role="attribution" hidden>
+            Photo by <a data-role="photographer-link"></a> on <a data-role="provider-link"></a>
+            · <a data-role="photo-link">檢視照片</a>
+          </p>
+          <button class="text-button" type="button" data-action="reset-outfit">清空目前穿搭</button>
+        </footer>
+      </section>
+
+      <aside class="panel inspector" aria-labelledby="inspector-title">
+        <div class="panel__heading">
+          <p class="eyebrow">Fine fitting / 微調</p>
+          <h2 id="inspector-title">讓輪廓<br>落在對的位置。</h2>
+        </div>
+
+        <div class="measurement" aria-hidden="true">
+          <span>0</span><i></i><span>5</span><i></i><span>10</span><i></i><span>15</span>
+        </div>
+
+        <div class="transform-controls">
+          <label class="range-row">
+            <span>左右 <output data-output="x">0.00</output></span>
+            <input type="range" data-transform="x" min="-0.75" max="0.75" step="0.01">
+          </label>
+          <label class="range-row">
+            <span>上下 <output data-output="y">0.00</output></span>
+            <input type="range" data-transform="y" min="-0.75" max="0.75" step="0.01">
+          </label>
+          <label class="range-row">
+            <span>尺寸 <output data-output="scale">1.00</output></span>
+            <input type="range" data-transform="scale" min="0.6" max="1.8" step="0.01">
+          </label>
+          <label class="range-row">
+            <span>角度 <output data-output="rotation">0</output></span>
+            <input type="range" data-transform="rotation" min="-30" max="30" step="1">
+          </label>
+          <label class="range-row">
+            <span>透明度 <output data-output="opacity">100%</output></span>
+            <input type="range" data-transform="opacity" min="0.25" max="1" step="0.01">
+          </label>
+        </div>
+
+        <div class="inspector__actions">
+          <button class="quiet-button" type="button" data-action="reset-garment">還原單品</button>
+          <button class="danger-button" type="button" data-action="remove-garment">移除單品</button>
+        </div>
+
+        <p class="inspector__tip"><span aria-hidden="true">✦</span> 有背景的照片會保留原始畫面；透明 PNG 最容易貼合人台。</p>
+      </aside>
+    </main>
+  </div>
+
+  <script type="module" src="./src/app.js"></script>
+</body>
+</html>
