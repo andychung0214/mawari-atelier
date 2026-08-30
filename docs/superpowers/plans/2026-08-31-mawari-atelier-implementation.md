@@ -72,6 +72,9 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
+  "dependencies": {
+    "three": "0.185.1"
+  },
   "scripts": {
     "test": "node --test",
     "serve": "node scripts/serve.mjs"
@@ -350,47 +353,46 @@ git commit -m "feat: 建立安全圖片資料服務"
 - Create: `src/scene/mannequin.js`
 - Create: `src/scene/garment-layer.js`
 - Create: `src/scene/studio.js`
-- Create: `tests/scene-contract.test.js`
+- Create: `tests/scene.test.js`
 
 **Interfaces:**
 - Consumes: garment 的 `category`、`imageUrl`、`transform`；模特值 `woman | man`。
-- Produces: `createMannequin(THREE, type)`，回傳 `{ group, anchors, dispose }`。
-- Produces: `createGarmentLayer(THREE, garment, anchorConfig)`，回傳 `{ mesh, updateTransform, dispose }`。
-- Produces: `createStudio({ canvas, THREE, OrbitControls, onCameraChange })`，回傳 `{ setMannequin, syncGarments, resetCamera, requestRender, resize, dispose }`。
+- Produces: `createMannequin(type)`，回傳 `{ group, anchors, dispose }`。
+- Produces: `createCurvedPlaneGeometry(width, height, curve)`、`applyGarmentTransform(mesh, transform, anchorConfig)`、`createGarmentLayer(garment, anchorConfig)`。
+- Produces: `createStudio({ canvas, onCameraChange })`，回傳 `{ setMannequin, syncGarments, resetCamera, requestRender, resize, dispose }`。
 
-- [ ] **Step 1: 建立場景靜態契約失敗測試**
+- [ ] **Step 1: 建立場景行為失敗測試**
 
-`tests/scene-contract.test.js` 只檢查不需 WebGL 的契約：
+`tests/scene.test.js` 使用固定版 Three.js 真實 geometry，不啟動 WebGL renderer：
 
 ```js
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
-import { BUILT_IN_GARMENTS } from '../src/data/catalog.js';
+import { createMannequin } from '../src/scene/mannequin.js';
+import { applyGarmentTransform, createCurvedPlaneGeometry } from '../src/scene/garment-layer.js';
 
-test('所有內建單品素材存在且是透明 SVG', async () => {
-  for (const garment of BUILT_IN_GARMENTS) {
-    const svg = await readFile(new URL(`../${garment.imageUrl}`, import.meta.url), 'utf8');
-    assert.match(svg, /<svg/);
-    assert.match(svg, /viewBox=/);
-    assert.doesNotMatch(svg, /<rect[^>]+width="100%"[^>]+height="100%"/);
+test('男女模特都提供四個有效服飾錨點', () => {
+  for (const type of ['woman', 'man']) {
+    const mannequin = createMannequin(type);
+    assert.deepEqual(Object.keys(mannequin.anchors), ['headwear', 'top', 'bottom', 'skirt']);
+    assert.ok(mannequin.group.children.length >= 8);
+    mannequin.dispose();
   }
 });
 
-test('場景模組公開資源釋放介面', async () => {
-  const mannequinSource = await readFile(new URL('../src/scene/mannequin.js', import.meta.url), 'utf8');
-  const layerSource = await readFile(new URL('../src/scene/garment-layer.js', import.meta.url), 'utf8');
-  const studioSource = await readFile(new URL('../src/scene/studio.js', import.meta.url), 'utf8');
-  assert.match(mannequinSource, /export function createMannequin/);
-  assert.match(layerSource, /export function createGarmentLayer/);
-  assert.match(studioSource, /export function createStudio/);
-  assert.match(studioSource, /dispose/);
+test('服飾平面中央比兩側更靠前形成淺弧面', () => {
+  const geometry = createCurvedPlaneGeometry(2, 1, 0.2);
+  const positions = geometry.attributes.position;
+  const center = positions.getZ(Math.floor(positions.count / 2));
+  const edge = positions.getZ(0);
+  assert.ok(center > edge);
+  geometry.dispose();
 });
 ```
 
 - [ ] **Step 2: 執行測試並確認 RED**
 
-Run: `npm test -- tests/scene-contract.test.js`
+Run: `npm test -- tests/scene.test.js`
 
 Expected: FAIL，第一個缺少服飾 SVG 或場景模組。
 
@@ -400,7 +402,7 @@ Expected: FAIL，第一個缺少服飾 SVG 或場景模組。
 
 - [ ] **Step 4: 建立程序化模特與錨點**
 
-`createMannequin` 使用 `Group` 組合頭、頸、軀幹、骨盆、手臂與腿；材質使用 `MeshPhysicalMaterial` 的霧面象牙色。兩種模特共用身高中心，差異只在肩、腰、骨盆與肢體比例。`anchors` 是不加入可見 geometry 的設定物件：
+`createMannequin` 從 bare specifier `three` 匯入 Three.js，使用 `Group` 組合頭、頸、軀幹、骨盆、手臂與腿；材質使用 `MeshPhysicalMaterial` 的霧面象牙色。兩種模特共用身高中心，差異只在肩、腰、骨盆與肢體比例。`anchors` 是不加入可見 geometry 的設定物件：
 
 ```js
 {
@@ -415,7 +417,7 @@ Expected: FAIL，第一個缺少服飾 SVG 或場景模組。
 
 - [ ] **Step 5: 建立曲面服飾圖層與攝影棚**
 
-`createGarmentLayer` 使用 `PlaneGeometry(width, height, 12, 12)`，依頂點 X 值加入淺弧度 Z 位移。使用 `TextureLoader`、`SRGBColorSpace`、`transparent: true`、`DoubleSide` 與 `depthWrite: false`。圖片載入成功前材質透明；失敗時回傳 rejection，呼叫者保留原服飾。
+`createCurvedPlaneGeometry` 使用 `PlaneGeometry(width, height, 12, 12)`，依頂點 X 距中心的比例加入淺弧度 Z 位移。`applyGarmentTransform` 依錨點與經限制的 transform 更新 mesh，不建立新資源。`createGarmentLayer` 使用 `TextureLoader`、`SRGBColorSpace`、`transparent: true`、`DoubleSide` 與 `depthWrite: false`。圖片載入成功前材質透明；失敗時回傳 rejection，呼叫者保留原服飾。
 
 `createStudio` 建立透明 antialias renderer、PerspectiveCamera、OrbitControls、地面、主光、補光、輪廓光與裁縫軌道。相機限制 `minDistance = 3.2`、`maxDistance = 8.5`，target 設為 `[0, 1.25, 0]`。`syncGarments` 只替換識別碼改變的 slot，微調值改變時呼叫 `updateTransform`。靜止時不維持永久動畫迴圈，OrbitControls change 與載入完成時呼叫 `requestRender`。
 
@@ -428,7 +430,7 @@ Expected: 所有測試 PASS。
 - [ ] **Step 7: 提交 Task 3**
 
 ```bash
-git add assets/garments src/data/catalog.js src/scene tests/scene-contract.test.js
+git add assets/garments src/data/catalog.js src/scene tests/scene.test.js
 git commit -m "feat: 建立立體模特與服飾圖層"
 ```
 
@@ -440,48 +442,39 @@ git commit -m "feat: 建立立體模特與服飾圖層"
 - Create: `index.html`
 - Create: `styles/main.css`
 - Create: `src/ui/controls.js`
-- Create: `tests/ui-contract.test.js`
+- Create: `tests/ui-model.test.js`
 
 **Interfaces:**
 - Consumes: `CATEGORIES`、衣櫥單品、`AppState`。
-- Produces: `createControls({ root, callbacks })`，回傳 `{ render, setSearchResults, setBusy, announce, dispose }`。
+- Produces: `buildViewModel(state, catalog, searchResults)` 與 `createControls({ root, callbacks })`，後者回傳 `{ render, setSearchResults, setBusy, announce, dispose }`。
 - callbacks 固定為 `onMannequinChange`、`onCategoryChange`、`onGarmentSelect`、`onTransformChange`、`onRemove`、`onResetGarment`、`onResetOutfit`、`onResetCamera`、`onUnsplashSearch`、`onUpload`。
 
-- [ ] **Step 1: 建立 UI 契約失敗測試**
+- [ ] **Step 1: 建立 UI 檢視模型失敗測試**
 
-建立 `tests/ui-contract.test.js`：
+建立 `tests/ui-model.test.js`，測試 UI 真正消費的衍生狀態：
 
 ```js
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { createInitialState } from '../src/state/schema.js';
+import { buildViewModel } from '../src/ui/controls.js';
 
-const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
-const css = await readFile(new URL('../styles/main.css', import.meta.url), 'utf8');
-
-test('首頁具有主要操作區與可存取狀態', () => {
-  assert.match(html, /<main/);
-  assert.match(html, /id="studio-canvas"/);
-  assert.match(html, /aria-live="polite"/);
-  assert.match(html, /type="file"/);
-  assert.match(html, /type="password"[^>]+autocomplete="off"/);
-});
-
-test('CSS 提供三組版面與 reduced-motion', () => {
-  assert.match(css, /@media.*max-width:\s*719px/s);
-  assert.match(css, /@media.*min-width:\s*720px/s);
-  assert.match(css, /@media.*min-width:\s*1100px/s);
-  assert.match(css, /prefers-reduced-motion/);
-});
-
-test('Three.js import map 固定版本', () => {
-  assert.match(html, /three@0\.185\.1/);
+test('檢視模型只顯示目前分類並提供目前服飾轉換值', () => {
+  const state = createInitialState();
+  const catalog = [
+    { id: 'hat', category: 'headwear' },
+    { id: 'top', category: 'top' }
+  ];
+  const model = buildViewModel(state, catalog, []);
+  assert.deepEqual(model.visibleGarments.map((item) => item.id), ['top']);
+  assert.equal(model.transformDisabled, false);
+  assert.equal(model.activeCategory, 'top');
 });
 ```
 
 - [ ] **Step 2: 執行測試並確認 RED**
 
-Run: `npm test -- tests/ui-contract.test.js`
+Run: `npm test -- tests/ui-model.test.js`
 
 Expected: FAIL，錯誤指出 `index.html` 或 `styles/main.css` 不存在。
 
@@ -509,7 +502,7 @@ Expected: FAIL，錯誤指出 `index.html` 或 `styles/main.css` 不存在。
 
 - [ ] **Step 5: 建立 UI 控制器**
 
-`createControls` 在初始化時查找固定 `data-role` 元素，若缺少必要元素就丟出具體錯誤。事件只透過 callbacks 傳出；`render(state, catalog)` 更新模特、分類、目前單品、滑桿值與 disabled 狀態。單品卡使用 DOM API 建立，不使用未清理的 `innerHTML` 插入外部文字。Unsplash 署名連結加上 `target="_blank" rel="noopener noreferrer"`。
+`buildViewModel` 由狀態、內建衣櫥與目前搜尋結果產生目前分類卡片、選取狀態、微調 disabled 狀態與署名。`createControls` 在初始化時查找固定 `data-role` 元素，若缺少必要元素就丟出具體錯誤。事件只透過 callbacks 傳出；`render(state, catalog)` 更新模特、分類、目前單品、滑桿值與 disabled 狀態。單品卡使用 DOM API 建立，不使用未清理的 `innerHTML` 插入外部文字。Unsplash 署名連結加上 `target="_blank" rel="noopener noreferrer"`。
 
 - [ ] **Step 6: 執行 UI 與完整測試**
 
@@ -520,7 +513,7 @@ Expected: 所有測試 PASS。
 - [ ] **Step 7: 提交 Task 4**
 
 ```bash
-git add index.html styles/main.css src/ui/controls.js tests/ui-contract.test.js
+git add index.html styles/main.css src/ui/controls.js tests/ui-model.test.js
 git commit -m "feat: 建立裁縫型錄操作介面"
 ```
 
@@ -531,41 +524,42 @@ git commit -m "feat: 建立裁縫型錄操作介面"
 **Files:**
 - Create: `src/app.js`
 - Create: `scripts/serve.mjs`
-- Create: `tests/app-contract.test.js`
+- Create: `tests/server.test.js`
 - Modify: `package.json`
 
 **Interfaces:**
 - Consumes: Tasks 1–4 的所有公開介面。
 - Produces: 完整啟動流程、可降級錯誤畫面、Unsplash 搜尋、本機上傳、狀態持久化與頁面卸載清理。
 
-- [ ] **Step 1: 建立應用程式契約失敗測試**
+- [ ] **Step 1: 建立靜態伺服器行為失敗測試**
 
-建立 `tests/app-contract.test.js`：
+建立 `tests/server.test.js`，匯入 `createStaticServer`，以暫存資料夾和隨機連接埠發出真實 HTTP 請求：
 
 ```js
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { mkdtemp, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { createStaticServer } from '../scripts/serve.mjs';
 
-test('應用程式使用動態 Three.js 啟動並具有降級錯誤處理', async () => {
-  const source = await readFile(new URL('../src/app.js', import.meta.url), 'utf8');
-  assert.match(source, /Promise\.all/);
-  assert.match(source, /import\('three'\)/);
-  assert.match(source, /catch/);
-  assert.match(source, /beforeunload/);
-});
-
-test('靜態伺服器禁止路徑穿越並提供 MIME 類型', async () => {
-  const source = await readFile(new URL('../scripts/serve.mjs', import.meta.url), 'utf8');
-  assert.match(source, /path\.resolve/);
-  assert.match(source, /startsWith/);
-  assert.match(source, /Content-Type/);
+test('靜態伺服器回傳首頁與正確 MIME', async (t) => {
+  const root = await mkdtemp(path.join(tmpdir(), 'mawari-'));
+  await writeFile(path.join(root, 'index.html'), '<h1>Mawari</h1>');
+  const server = createStaticServer({ root });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => server.close());
+  const { port } = server.address();
+  const response = await fetch(`http://127.0.0.1:${port}/`);
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get('content-type'), /text\/html/);
+  assert.equal(await response.text(), '<h1>Mawari</h1>');
 });
 ```
 
 - [ ] **Step 2: 執行測試並確認 RED**
 
-Run: `npm test -- tests/app-contract.test.js`
+Run: `npm test -- tests/server.test.js`
 
 Expected: FAIL，錯誤指出 `src/app.js` 或 `scripts/serve.mjs` 不存在。
 
@@ -588,7 +582,7 @@ Unsplash callback 從 password input 當下讀取 key，呼叫 `searchUnsplash`�
 
 - [ ] **Step 4: 建立零相依靜態伺服器**
 
-`scripts/serve.mjs` 使用 `node:http`，預設只監聽 `127.0.0.1:4173`，支援 `PORT` 環境變數；URL decode 後以 `path.resolve(root, '.' + pathname)` 計算路徑，只有 `candidate === root` 或 `candidate.startsWith(root + path.sep)` 才允許存取，否則回傳 403。目錄請求回傳 `index.html`，設定 HTML、CSS、JS、SVG、JSON 的正確 MIME 與 `X-Content-Type-Options: nosniff`。
+`scripts/serve.mjs` 匯出 `createStaticServer({ root })`，使用 `node:http`；直接執行時預設只監聽 `127.0.0.1:4173`，支援 `PORT` 環境變數。URL decode 後以 `path.resolve(root, '.' + pathname)` 計算路徑，只有 `candidate === root` 或 `candidate.startsWith(root + path.sep)` 才允許存取，否則回傳 403。目錄請求回傳 `index.html`，設定 HTML、CSS、JS、SVG、JSON 的正確 MIME 與 `X-Content-Type-Options: nosniff`。
 
 - [ ] **Step 5: 執行應用程式與完整測試**
 
@@ -609,7 +603,7 @@ Expected: 輸出 `Mawari Atelier: http://127.0.0.1:4173` 且處理序保持執�
 - [ ] **Step 7: 提交 Task 5**
 
 ```bash
-git add src/app.js scripts/serve.mjs tests/app-contract.test.js package.json
+git add src/app.js scripts/serve.mjs tests/server.test.js package.json
 git commit -m "feat: 串接完整試衣互動流程"
 ```
 
@@ -627,54 +621,13 @@ git commit -m "feat: 串接完整試衣互動流程"
 - Create: `robots.txt`
 - Create: `sitemap.xml`
 - Create: `site.webmanifest`
-- Create: `tests/docs-contract.test.js`
 - Modify: `index.html`
 
 **Interfaces:**
 - Produces: 使用、測試、部署、視覺與貢獻流程的完整文件。
 - Produces: 最終 SEO meta、Open Graph、結構化資料、robots 友善標記。
 
-- [ ] **Step 1: 建立文件契約失敗測試**
-
-建立 `tests/docs-contract.test.js`，逐一讀取必要文件並驗證標題與關鍵章節：
-
-```js
-import test from 'node:test';
-import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
-
-const required = [
-  ['README.md', ['遊戲介紹', '操作方式', '安裝與執行', '測試方式', '已知限制', '授權']],
-  ['docs/PLAN.md', ['需求', '範圍', '里程碑', '風險', '驗收條件']],
-  ['docs/ART-DIRECTION.md', ['色票', '字體策略', '元件規格', '動畫原則', '禁止事項']],
-  ['docs/TEST-PLAN.md', ['功能測試', '手動測試', '行動裝置', '無障礙']],
-  ['CONTRIBUTING.md', ['Commit', '敏感資訊']]
-];
-
-const publicFiles = ['robots.txt', 'sitemap.xml', 'site.webmanifest'];
-
-for (const [path, headings] of required) {
-  test(`${path} 包含必要章節`, async () => {
-    const content = await readFile(new URL(`../${path}`, import.meta.url), 'utf8');
-    headings.forEach((heading) => assert.match(content, new RegExp(heading)));
-  });
-}
-
-for (const path of publicFiles) {
-  test(`${path} 可供靜態網站部署`, async () => {
-    const content = await readFile(new URL(`../${path}`, import.meta.url), 'utf8');
-    assert.ok(content.trim().length > 0);
-  });
-}
-```
-
-- [ ] **Step 2: 執行測試並確認 RED**
-
-Run: `npm test -- tests/docs-contract.test.js`
-
-Expected: FAIL，第一個必要文件不存在。
-
-- [ ] **Step 3: 撰寫必要文件**
+- [ ] **Step 1: 撰寫必要文件**
 
 `README.md` 明確說明：這是 3D 錨點圖層而非服裝 3D 重建、透明 PNG 效果最佳、Unsplash key 只在記憶體、Secret Key 不應放在前端、純靜態模式僅適合開發者示範且正式公開服務需要後端代理、套用照片會呼叫 `download_location`、`npm test`、`npm run serve`、Python 替代伺服器、GitHub Pages／任意靜態網站部署方式與第三方授權。
 
@@ -684,32 +637,40 @@ Expected: FAIL，第一個必要文件不存在。
 
 `robots.txt` 允許一般搜尋引擎並指向 `https://andychung0214.github.io/mawari-atelier/sitemap.xml`；`sitemap.xml` 只列首頁；`site.webmanifest` 提供名稱、短名稱、`start_url: "./"`、`display: "standalone"` 與規格色票，不虛構尚未製作的 icon。
 
-- [ ] **Step 4: 完成 SEO 與靜態網站 meta**
+- [ ] **Step 2: 完成 SEO 與靜態網站 meta**
 
 在 `index.html` 加入繁體中文 title、description、theme-color、Open Graph、`https://andychung0214.github.io/mawari-atelier/` canonical 與 `application/ld+json` 的 `WebApplication` 結構化資料；不虛構社群預覽圖片。加入 `robots` 為 `index,follow` 並連結 `site.webmanifest`。
 
-- [ ] **Step 5: 執行文件與完整測試**
+- [ ] **Step 3: 執行文件命令、公開檔案解析與完整測試**
 
 Run: `npm test`
 
 Expected: 所有測試 PASS，0 FAIL。
 
+Run: `node -e "JSON.parse(require('fs').readFileSync('site.webmanifest','utf8')); console.log('manifest ok')"`
+
+Expected: 輸出 `manifest ok`。
+
+Run: `npm run serve`，另以 HTTP 請求讀取 `robots.txt`、`sitemap.xml` 與 `site.webmanifest`。
+
+Expected: 三者皆為 200，manifest 使用 JSON MIME，sitemap 使用 XML MIME。
+
 Run: `git diff --check`
 
 Expected: exit 0，沒有空白字元錯誤。
 
-- [ ] **Step 6: 執行最終瀏覽器與靜態伺服器驗收**
+- [ ] **Step 4: 執行最終瀏覽器與靜態伺服器驗收**
 
 啟動 `npm run serve`，以瀏覽器重新執行桌機與手機核心流程；記錄 console error 數、失敗網路請求、鍵盤導覽、焦點可見性與 reduced-motion。以 HTTP 請求確認 `/`、CSS、JS、SVG 均回傳 200 與正確 Content-Type，`/../package.json` 不得繞過根目錄限制。
 
-- [ ] **Step 7: 敏感資訊與 Git 範圍掃描**
+- [ ] **Step 5: 敏感資訊與 Git 範圍掃描**
 
 只掃描目前專案中可提交檔案的常見敏感模式，輸出相符檔名而非相符內容。確認 `git status --short` 不包含 `.env`、`test-results`、父目錄檔案或私人金鑰。
 
-- [ ] **Step 8: 提交 Task 6**
+- [ ] **Step 6: 提交 Task 6**
 
 ```bash
-git add README.md docs/PLAN.md docs/ART-DIRECTION.md docs/TEST-PLAN.md CONTRIBUTING.md LICENSE robots.txt sitemap.xml site.webmanifest tests/docs-contract.test.js index.html
+git add README.md docs/PLAN.md docs/ART-DIRECTION.md docs/TEST-PLAN.md CONTRIBUTING.md LICENSE robots.txt sitemap.xml site.webmanifest index.html
 git commit -m "docs: 完成專案文件與驗收規範"
 ```
 
