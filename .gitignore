@@ -1,0 +1,10 @@
+.worktrees/
+.env
+.env.*
+node_modules/
+coverage/
+test-results/
+playwright-report/
+.DS_Store
+Thumbs.db
+*.log
