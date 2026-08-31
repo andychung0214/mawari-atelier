@@ -3,6 +3,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
 import { createMannequin } from './mannequin.js';
 import { createGarmentLayer } from './garment-layer.js';
+import { createLayerManager } from './layer-manager.js';
 
 export function createStudio({ canvas, onCameraChange = () => {}, onError = () => {} }) {
   if (!canvas) throw new TypeError('缺少 3D 攝影棚 canvas。');
@@ -55,7 +56,12 @@ export function createStudio({ canvas, onCameraChange = () => {}, onError = () =
 
   let mannequinType = null;
   let mannequin = null;
-  const layers = new Map();
+  const layerManager = createLayerManager({
+    categories: ['headwear', 'top', 'bottom', 'skirt'],
+    createLayer: (garment, anchor) => createGarmentLayer(garment, anchor, requestRender),
+    addMesh: (mesh) => scene.add(mesh),
+    onError
+  });
   let frame = 0;
   let disposed = false;
 
@@ -80,8 +86,7 @@ export function createStudio({ canvas, onCameraChange = () => {}, onError = () =
   }
 
   function clearLayers() {
-    for (const layer of layers.values()) layer?.dispose();
-    layers.clear();
+    layerManager.clear();
   }
 
   function setMannequin(type) {
@@ -99,31 +104,7 @@ export function createStudio({ canvas, onCameraChange = () => {}, onError = () =
 
   function syncGarments(slots) {
     if (!mannequin) return;
-    for (const category of ['headwear', 'top', 'bottom', 'skirt']) {
-      const garment = slots?.[category] ?? null;
-      const existing = layers.get(category);
-      if (!garment) {
-        if (existing) existing.dispose();
-        layers.delete(category);
-        continue;
-      }
-      if (existing?.garmentId === garment.id) {
-        existing.updateTransform(garment.transform);
-        continue;
-      }
-      existing?.dispose();
-      const layer = createGarmentLayer(garment, mannequin.anchors[category], requestRender);
-      layer.garmentId = garment.id;
-      layers.set(category, layer);
-      scene.add(layer.mesh);
-      layer.ready.catch((error) => {
-        if (layers.get(category) === layer) {
-          layer.dispose();
-          layers.delete(category);
-        }
-        onError(error.message);
-      });
-    }
+    layerManager.sync(slots, mannequin.anchors);
     requestRender();
   }
 

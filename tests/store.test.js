@@ -88,3 +88,16 @@ test('無效持久化資料回復安全預設值', () => {
   assert.equal(state.version, 1);
   assert.equal(state.mannequin, 'woman');
 });
+
+test('持久化服飾的非法轉換值會回到安全範圍', () => {
+  const persisted = createInitialState();
+  persisted.outfits.woman.top.transform = {
+    x: 'not-a-number', y: -99, scale: 999, rotation: Infinity, opacity: -5
+  };
+
+  const state = sanitizePersistedState(persisted);
+
+  assert.deepEqual(state.outfits.woman.top.transform, {
+    x: 0, y: -0.75, scale: 1.8, rotation: 0, opacity: 0.25
+  });
+});

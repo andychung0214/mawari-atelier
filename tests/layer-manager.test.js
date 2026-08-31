@@ -1,0 +1,52 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+import { createLayerManager } from '../src/scene/layer-manager.js';
+
+function deferred() {
+  let resolve;
+  let reject;
+  const promise = new Promise((yes, no) => { resolve = yes; reject = no; });
+  return { promise, resolve, reject };
+}
+
+function garment(id) {
+  return { id, category: 'top', imageUrl: `./${id}.png`, transform: { scale: 1 } };
+}
+
+test('候選圖片成功前保留既有圖層，失敗後不重試相同單品', async () => {
+  const pending = new Map();
+  const created = [];
+  const disposed = [];
+  const errors = [];
+  const manager = createLayerManager({
+    categories: ['top'],
+    addMesh() {},
+    createLayer(item) {
+      const wait = deferred();
+      pending.set(item.id, wait);
+      created.push(item.id);
+      return {
+        mesh: {}, ready: wait.promise,
+        updateTransform() {},
+        dispose() { disposed.push(item.id); }
+      };
+    },
+    onError(message) { errors.push(message); }
+  });
+
+  manager.sync({ top: garment('original') }, { top: {} });
+  pending.get('original').resolve();
+  await Promise.resolve();
+  manager.sync({ top: garment('broken') }, { top: {} });
+  assert.deepEqual(disposed, []);
+  pending.get('broken').reject(new Error('壞圖片'));
+  await Promise.resolve();
+  await Promise.resolve();
+  manager.sync({ top: garment('broken') }, { top: {} });
+
+  assert.deepEqual(created, ['original', 'broken']);
+  assert.deepEqual(disposed, ['broken']);
+  assert.deepEqual(errors, ['壞圖片']);
+  assert.equal(manager.getActiveId('top'), 'original');
+});

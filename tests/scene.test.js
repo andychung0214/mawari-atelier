@@ -1,10 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Mesh, MeshBasicMaterial, Object3D, PlaneGeometry, Vector3 } from 'three';
+import { BackSide, FrontSide, Mesh, MeshBasicMaterial, Object3D, PlaneGeometry, Vector3 } from 'three';
 
 import { createMannequin } from '../src/scene/mannequin.js';
 import {
   applyGarmentTransform,
+  createGarmentLayer,
   createCurvedPlaneGeometry,
   disposeObject3D
 } from '../src/scene/garment-layer.js';
@@ -93,4 +94,51 @@ test('資源釋放會處理 geometry 與 material', () => {
 
   assert.equal(geometryDisposed, true);
   assert.equal(materialDisposed, true);
+});
+
+test('載入中釋放圖層會處理稍後完成的 texture', async () => {
+  let complete;
+  let textureDisposed = false;
+  let renderCalls = 0;
+  const loader = {
+    setCrossOrigin() {},
+    load(_url, onLoad) { complete = onLoad; }
+  };
+  const layer = createGarmentLayer(
+    { id: 'late', name: '延遲單品', category: 'top', imageUrl: './late.png', transform: {} },
+    { position: [0, 1, 0.5], size: [1, 1], curve: 0.1 },
+    () => { renderCalls += 1; },
+    loader
+  );
+
+  layer.dispose();
+  complete({
+    dispose() { textureDisposed = true; }
+  });
+  await layer.ready;
+
+  assert.equal(textureDisposed, true);
+  assert.equal(renderCalls, 0);
+});
+
+test('服飾載入前保持隱藏，正面顯示圖片且背面使用低彩度背板', async () => {
+  let complete;
+  const layer = createGarmentLayer(
+    { id: 'front-back', name: '雙面單品', category: 'top', imageUrl: './item.png', transform: {} },
+    { position: [0, 1, 0.5], size: [1, 1], curve: 0.1 },
+    () => {},
+    { setCrossOrigin() {}, load(_url, onLoad) { complete = onLoad; } }
+  );
+  assert.equal(layer.mesh.visible, false);
+
+  const texture = { dispose() {} };
+  complete(texture);
+  await layer.ready;
+
+  assert.equal(layer.mesh.visible, true);
+  assert.equal(layer.mesh.material[0].side, FrontSide);
+  assert.equal(layer.mesh.material[0].map, texture);
+  assert.equal(layer.mesh.material[1].side, BackSide);
+  assert.equal(layer.mesh.material[1].map, texture);
+  layer.dispose();
 });

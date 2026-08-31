@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 
 import { BUILT_IN_GARMENTS } from '../src/data/catalog.js';
 import { createInitialState } from '../src/state/schema.js';
-import { buildViewModel } from '../src/ui/controls.js';
+import { buildGarmentCredit, buildViewModel, getNextTabIndex } from '../src/ui/controls.js';
 
 test('檢視模型只顯示目前分類並提供目前服飾轉換值', () => {
   const state = createInitialState();
@@ -58,4 +58,29 @@ test('Unsplash 單品產生完整署名檢視模型', () => {
 
   assert.equal(model.attribution.photographer, 'Tailor');
   assert.equal(model.attribution.providerUrl.startsWith('https://unsplash.com/'), true);
+});
+
+test('分類分頁支援方向鍵與 Home、End', () => {
+  assert.equal(getNextTabIndex(1, 'ArrowRight', 4), 2);
+  assert.equal(getNextTabIndex(0, 'ArrowLeft', 4), 3);
+  assert.equal(getNextTabIndex(2, 'Home', 4), 0);
+  assert.equal(getNextTabIndex(1, 'End', 4), 3);
+  assert.equal(getNextTabIndex(1, 'Enter', 4), null);
+});
+
+test('Unsplash 搜尋卡提供可連結的攝影者與平台署名', () => {
+  const credit = buildGarmentCredit({
+    source: 'unsplash',
+    attribution: {
+      photographer: 'Tailor',
+      photographerUrl: 'https://unsplash.com/@tailor?utm_source=mawari_atelier',
+      providerUrl: 'https://unsplash.com/?utm_source=mawari_atelier'
+    }
+  });
+
+  assert.deepEqual(credit, {
+    photographer: 'Tailor',
+    photographerUrl: 'https://unsplash.com/@tailor?utm_source=mawari_atelier',
+    providerUrl: 'https://unsplash.com/?utm_source=mawari_atelier'
+  });
 });

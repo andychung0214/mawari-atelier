@@ -8,10 +8,25 @@ export function createEmptySlots() {
   return { headwear: null, top: null, bottom: null, skirt: null };
 }
 
+function clamp(value, minimum, maximum, fallback) {
+  const number = Number(value);
+  return Number.isFinite(number) ? Math.min(maximum, Math.max(minimum, number)) : fallback;
+}
+
+export function clampTransform(transform = {}) {
+  return {
+    x: clamp(transform.x, -0.75, 0.75, 0),
+    y: clamp(transform.y, -0.75, 0.75, 0),
+    scale: clamp(transform.scale, 0.6, 1.8, 1),
+    rotation: clamp(transform.rotation, -30, 30, 0),
+    opacity: clamp(transform.opacity, 0.25, 1, 1)
+  };
+}
+
 function withTransform(garment, mannequin) {
   return garment ? {
     ...garment,
-    transform: { ...getDefaultTransform(garment.category, mannequin), ...garment.transform }
+    transform: clampTransform({ ...getDefaultTransform(garment.category, mannequin), ...garment.transform })
   } : null;
 }
 

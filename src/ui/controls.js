@@ -23,7 +23,27 @@ function required(root, selector) {
   return element;
 }
 
+export function getNextTabIndex(current, key, length) {
+  if (!length) return null;
+  if (key === 'ArrowRight') return (current + 1) % length;
+  if (key === 'ArrowLeft') return (current - 1 + length) % length;
+  if (key === 'Home') return 0;
+  if (key === 'End') return length - 1;
+  return null;
+}
+
+export function buildGarmentCredit(garment) {
+  if (garment?.source !== 'unsplash' || !garment.attribution) return null;
+  return {
+    photographer: garment.attribution.photographer,
+    photographerUrl: garment.attribution.photographerUrl,
+    providerUrl: garment.attribution.providerUrl
+  };
+}
+
 function createGarmentCard(garment, selected, onSelect) {
+  const frame = document.createElement('article');
+  frame.className = 'garment-card-frame';
   const button = document.createElement('button');
   button.type = 'button';
   button.className = 'garment-card';
@@ -48,7 +68,19 @@ function createGarmentCard(garment, selected, onSelect) {
   copy.append(name, source);
 
   button.append(imageFrame, copy);
-  return button;
+  frame.append(button);
+  const creditModel = buildGarmentCredit(garment);
+  if (creditModel) {
+    const credit = document.createElement('small');
+    credit.className = 'garment-card__credit';
+    const photographer = document.createElement('a');
+    const provider = document.createElement('a');
+    setLink(photographer, creditModel.photographerUrl, creditModel.photographer);
+    setLink(provider, creditModel.providerUrl, 'Unsplash');
+    credit.append('Photo by ', photographer, ' on ', provider);
+    frame.append(credit);
+  }
+  return frame;
 }
 
 function setLink(link, href, text) {
@@ -80,8 +112,10 @@ export function createControls({ root = document, callbacks = {} }) {
     resetGarment: required(root, '[data-action="reset-garment"]'),
     removeGarment: required(root, '[data-action="remove-garment"]'),
     resetOutfit: required(root, '[data-action="reset-outfit"]'),
-    resetCamera: required(root, '[data-action="reset-camera"]')
+    resetCameras: [...root.querySelectorAll('[data-action="reset-camera"]')]
   };
+
+  if (!elements.resetCameras.length) throw new Error('介面缺少必要元素：[data-action="reset-camera"]');
 
   let latestState = null;
   let latestCatalog = [];
@@ -92,6 +126,15 @@ export function createControls({ root = document, callbacks = {} }) {
   });
   elements.categoryButtons.forEach((button) => {
     button.addEventListener('click', () => callbacks.onCategoryChange?.(button.dataset.category), { signal });
+    button.addEventListener('keydown', (event) => {
+      const current = elements.categoryButtons.indexOf(button);
+      const next = getNextTabIndex(current, event.key, elements.categoryButtons.length);
+      if (next === null) return;
+      event.preventDefault();
+      const target = elements.categoryButtons[next];
+      target.focus();
+      callbacks.onCategoryChange?.(target.dataset.category);
+    }, { signal });
   });
   elements.transformInputs.forEach((input) => {
     input.addEventListener('input', () => {
@@ -101,7 +144,9 @@ export function createControls({ root = document, callbacks = {} }) {
   elements.resetGarment.addEventListener('click', () => callbacks.onResetGarment?.(), { signal });
   elements.removeGarment.addEventListener('click', () => callbacks.onRemove?.(), { signal });
   elements.resetOutfit.addEventListener('click', () => callbacks.onResetOutfit?.(), { signal });
-  elements.resetCamera.addEventListener('click', () => callbacks.onResetCamera?.(), { signal });
+  elements.resetCameras.forEach((button) => {
+    button.addEventListener('click', () => callbacks.onResetCamera?.(), { signal });
+  });
   elements.searchForm.addEventListener('submit', (event) => {
     event.preventDefault();
     callbacks.onUnsplashSearch?.({

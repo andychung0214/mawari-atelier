@@ -1,4 +1,4 @@
-import { GARMENT_CATEGORIES, MANNEQUINS } from './schema.js';
+import { clampTransform, GARMENT_CATEGORIES, MANNEQUINS } from './schema.js';
 import { getDefaultTransform } from '../data/catalog.js';
 
 export const ActionTypes = Object.freeze({
@@ -18,15 +18,7 @@ function clamp(value, minimum, maximum, fallback) {
   return Number.isFinite(number) ? Math.min(maximum, Math.max(minimum, number)) : fallback;
 }
 
-export function clampTransform(transform = {}) {
-  return {
-    x: clamp(transform.x, -0.75, 0.75, 0),
-    y: clamp(transform.y, -0.75, 0.75, 0),
-    scale: clamp(transform.scale, 0.6, 1.8, 1),
-    rotation: clamp(transform.rotation, -30, 30, 0),
-    opacity: clamp(transform.opacity, 0.25, 1, 1)
-  };
-}
+export { clampTransform };
 
 function replaceSlot(state, mannequin, category, garment) {
   return {

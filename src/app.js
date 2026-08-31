@@ -1,4 +1,4 @@
-import { createUploadGarment, resolveSearchQuery } from './app-model.js';
+import { createUploadGarment, createUploadLifecycle, resolveSearchQuery } from './app-model.js';
 import { BUILT_IN_GARMENTS } from './data/catalog.js';
 import { loadState, saveState } from './services/persistence.js';
 import { createObjectUrlManager, decodeImageFile, validateUploadFile } from './services/upload.js';
@@ -32,6 +32,8 @@ function uploadManagerFor(mannequin, category) {
   return uploadManagers.get(key);
 }
 
+const uploadLifecycle = createUploadLifecycle(uploadManagerFor);
+
 const controls = createControls({
   root: document,
   callbacks: {
@@ -43,6 +45,7 @@ const controls = createControls({
       store.dispatch({ type: ActionTypes.SET_CATEGORY, category });
     },
     onGarmentSelect(garment) {
+      uploadLifecycle.beforeSelect(store.getState(), garment);
       store.dispatch({ type: ActionTypes.SELECT_GARMENT, garment });
       dispatchStatus(`已換上「${garment.name}」。`, 'success');
       if (garment.source === 'unsplash') {
@@ -58,6 +61,7 @@ const controls = createControls({
       store.dispatch({ type: ActionTypes.UPDATE_TRANSFORM, transform });
     },
     onRemove() {
+      uploadLifecycle.beforeRemove(store.getState());
       store.dispatch({ type: ActionTypes.REMOVE_GARMENT });
       dispatchStatus('已移除目前單品。');
     },
@@ -66,11 +70,12 @@ const controls = createControls({
       dispatchStatus('單品位置已還原。');
     },
     onResetOutfit() {
+      uploadLifecycle.beforeResetOutfit(store.getState());
       store.dispatch({ type: ActionTypes.RESET_OUTFIT });
       dispatchStatus('目前模特的穿搭已清空。');
     },
     onResetCamera() {
-      studio?.resetCamera(store.getState().preferences.cameraDistance);
+      studio?.resetCamera();
       dispatchStatus('視角已回到正面全身。');
     },
     async onUnsplashSearch({ accessKey, query }) {
@@ -117,6 +122,7 @@ const controls = createControls({
           category: state.activeCategory,
           mannequin: state.mannequin
         });
+        uploadLifecycle.beforeSelect(state, garment);
         store.dispatch({ type: ActionTypes.SELECT_GARMENT, garment });
         dispatchStatus(`已載入「${garment.name}」。重新整理後不會保留本機圖片。`, 'success');
       } catch (error) {
@@ -171,6 +177,7 @@ startStudio();
 
 window.addEventListener('beforeunload', () => {
   window.clearTimeout(persistTimer);
+  saveState(window.localStorage, store.getState());
   currentSearchController?.abort();
   unsubscribe();
   controls.dispose();

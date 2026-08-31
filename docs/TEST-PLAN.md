@@ -19,6 +19,10 @@ npm test
 - [x] 上傳格式、8 MiB 上限與 Object URL 撤銷。
 - [x] Unsplash 搜尋 URL、Client-ID header、署名資料、錯誤映射、下載追蹤與競速保護。
 - [x] 男女模特四類錨點、服飾淺弧面、轉換與 Three.js 資源釋放。
+- [x] 圖片失敗時保留既有圖層、阻止重試迴圈，並處理延遲 texture。
+- [x] 上傳單品被替換、移除、互斥或清空時立即撤銷 Object URL。
+- [x] 分類方向鍵模式與 Unsplash 搜尋卡署名資料。
+- [x] 正面圖片材質與低彩度背面材質分離。
 - [x] 所有內建 SVG 具備 WebGL 所需固有寬高與 `viewBox`。
 - [x] 衣櫥檢視模型、空狀態、搜尋結果與署名呈現。
 - [x] 真實 HTTP 伺服器的首頁 MIME、404 與路徑穿越拒絕。

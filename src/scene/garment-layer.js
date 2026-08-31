@@ -39,41 +39,63 @@ export function disposeObject3D(root) {
     if (!object.isMesh) return;
     object.geometry?.dispose();
     const materials = Array.isArray(object.material) ? object.material : [object.material];
+    const textures = new Set();
     for (const item of materials.filter(Boolean)) {
       for (const value of Object.values(item)) {
-        if (value?.isTexture) value.dispose();
+        if (value?.isTexture) textures.add(value);
       }
       item.dispose();
     }
+    textures.forEach((texture) => texture.dispose());
   });
 }
 
-export function createGarmentLayer(garment, anchorConfig, onTextureReady = () => {}) {
+export function createGarmentLayer(garment, anchorConfig, onTextureReady = () => {}, textureLoader = new THREE.TextureLoader()) {
   const geometry = createCurvedPlaneGeometry(...anchorConfig.size, anchorConfig.curve);
-  const material = new THREE.MeshPhysicalMaterial({
+  const frontMaterial = new THREE.MeshPhysicalMaterial({
     color: 0xffffff,
     roughness: 0.78,
     transparent: true,
     opacity: 0,
-    side: THREE.DoubleSide,
+    side: THREE.FrontSide,
     depthWrite: false,
     alphaTest: 0.015
   });
-  const mesh = new THREE.Mesh(geometry, material);
+  const backMaterial = new THREE.MeshPhysicalMaterial({
+    color: 0x69746f,
+    roughness: 0.9,
+    transparent: true,
+    opacity: 0,
+    side: THREE.BackSide,
+    depthWrite: false
+  });
+  geometry.clearGroups();
+  geometry.addGroup(0, geometry.index.count, 0);
+  geometry.addGroup(0, geometry.index.count, 1);
+  const mesh = new THREE.Mesh(geometry, [frontMaterial, backMaterial]);
   mesh.name = `garment-${garment.category}-${garment.id}`;
   mesh.renderOrder = 5;
   applyGarmentTransform(mesh, garment.transform, anchorConfig);
+  mesh.visible = false;
 
-  const loader = new THREE.TextureLoader();
-  loader.setCrossOrigin('anonymous');
+  let disposed = false;
+  textureLoader.setCrossOrigin?.('anonymous');
   const ready = new Promise((resolve, reject) => {
-    loader.load(garment.imageUrl, (texture) => {
+    textureLoader.load(garment.imageUrl, (texture) => {
+      if (disposed) {
+        texture.dispose();
+        resolve(mesh);
+        return;
+      }
       texture.colorSpace = THREE.SRGBColorSpace;
       texture.anisotropy = 4;
-      material.map = texture;
-      material.color.setHex(0xffffff);
-      material.opacity = mesh.userData.opacity;
-      material.needsUpdate = true;
+      frontMaterial.map = texture;
+      backMaterial.map = texture;
+      frontMaterial.opacity = mesh.userData.opacity;
+      backMaterial.opacity = mesh.userData.opacity;
+      frontMaterial.needsUpdate = true;
+      backMaterial.needsUpdate = true;
+      mesh.visible = true;
       onTextureReady();
       resolve(mesh);
     }, undefined, () => {
@@ -89,6 +111,8 @@ export function createGarmentLayer(garment, anchorConfig, onTextureReady = () =>
       onTextureReady();
     },
     dispose() {
+      if (disposed) return;
+      disposed = true;
       disposeObject3D(mesh);
       mesh.removeFromParent();
     }
