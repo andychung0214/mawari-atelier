@@ -2,7 +2,7 @@ function garmentKey(garment) {
   return garment ? `${garment.id}\u0000${garment.imageUrl}` : null;
 }
 
-export function createLayerManager({ categories, createLayer, addMesh, onError = () => {} }) {
+export function createLayerManager({ categories, createLayer, addMesh, onError = () => {}, onReady = () => {} }) {
   const active = new Map();
   const pending = new Map();
   const failed = new Map();
@@ -28,10 +28,10 @@ export function createLayerManager({ categories, createLayer, addMesh, onError =
       layer = createLayer(garment, anchor);
     } catch (error) {
       failed.set(category, key);
-      onError(error.message);
+      onError(error.message, { category, garment, activeGarment: active.get(category)?.garment ?? null });
       return;
     }
-    const record = { key, id: garment.id, layer, disposed: false };
+    const record = { key, id: garment.id, garment, layer, disposed: false };
     pending.set(category, record);
     addMesh(layer.mesh);
 
@@ -44,6 +44,7 @@ export function createLayerManager({ categories, createLayer, addMesh, onError =
       failed.delete(category);
       disposeRecord(active.get(category));
       active.set(category, record);
+      onReady({ category, garment });
     }).catch((error) => {
       if (pending.get(category) !== record) {
         disposeRecord(record);
@@ -52,7 +53,7 @@ export function createLayerManager({ categories, createLayer, addMesh, onError =
       pending.delete(category);
       failed.set(category, key);
       disposeRecord(record);
-      onError(error.message);
+      onError(error.message, { category, garment, activeGarment: active.get(category)?.garment ?? null });
     });
   }
 
@@ -68,6 +69,7 @@ export function createLayerManager({ categories, createLayer, addMesh, onError =
         const current = active.get(category);
         const candidate = pending.get(category);
         if (current?.key === key) {
+          failed.delete(category);
           current.layer.updateTransform(garment.transform);
           if (candidate?.key !== key) {
             disposeRecord(candidate);

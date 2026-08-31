@@ -45,3 +45,41 @@ export function createUploadLifecycle(getManager) {
     }
   };
 }
+
+function candidateKey(garment) {
+  return `${garment.id}\u0000${garment.imageUrl}`;
+}
+
+export function createSelectionRollbackRegistry() {
+  const records = new Map();
+  const slotKey = (mannequin, category) => `${mannequin}:${category}`;
+  return {
+    begin(state, garment) {
+      records.set(slotKey(state.mannequin, garment.category), {
+        candidateKey: candidateKey(garment),
+        mannequin: state.mannequin,
+        outfit: { ...state.outfits[state.mannequin] },
+        activeCategory: state.activeCategory,
+        selectedGarmentId: state.selectedGarmentId
+      });
+    },
+    settle(mannequin, garment) {
+      const key = slotKey(mannequin, garment.category);
+      const record = records.get(key);
+      if (!record || record.candidateKey !== candidateKey(garment)) return null;
+      records.delete(key);
+      return record;
+    },
+    clearSlot(mannequin, category) {
+      records.delete(slotKey(mannequin, category));
+    },
+    clearMannequin(mannequin) {
+      for (const category of ['headwear', 'top', 'bottom', 'skirt']) {
+        records.delete(slotKey(mannequin, category));
+      }
+    },
+    clear() {
+      records.clear();
+    }
+  };
+}

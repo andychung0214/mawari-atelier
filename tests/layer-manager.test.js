@@ -19,6 +19,7 @@ test('候選圖片成功前保留既有圖層，失敗後不重試相同單品',
   const created = [];
   const disposed = [];
   const errors = [];
+  const ready = [];
   const manager = createLayerManager({
     categories: ['top'],
     addMesh() {},
@@ -32,7 +33,8 @@ test('候選圖片成功前保留既有圖層，失敗後不重試相同單品',
         dispose() { disposed.push(item.id); }
       };
     },
-    onError(message) { errors.push(message); }
+    onError(message, detail) { errors.push([message, detail]); },
+    onReady(detail) { ready.push(detail); }
   });
 
   manager.sync({ top: garment('original') }, { top: {} });
@@ -47,6 +49,9 @@ test('候選圖片成功前保留既有圖層，失敗後不重試相同單品',
 
   assert.deepEqual(created, ['original', 'broken']);
   assert.deepEqual(disposed, ['broken']);
-  assert.deepEqual(errors, ['壞圖片']);
+  assert.equal(ready[0].garment.id, 'original');
+  assert.equal(errors[0][0], '壞圖片');
+  assert.equal(errors[0][1].garment.id, 'broken');
+  assert.equal(errors[0][1].activeGarment.id, 'original');
   assert.equal(manager.getActiveId('top'), 'original');
 });

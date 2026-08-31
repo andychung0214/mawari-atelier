@@ -10,7 +10,8 @@ export const ActionTypes = Object.freeze({
   RESET_TRANSFORM: 'RESET_TRANSFORM',
   RESET_OUTFIT: 'RESET_OUTFIT',
   SET_STATUS: 'SET_STATUS',
-  SET_CAMERA_DISTANCE: 'SET_CAMERA_DISTANCE'
+  SET_CAMERA_DISTANCE: 'SET_CAMERA_DISTANCE',
+  RESTORE_SELECTION: 'RESTORE_SELECTION'
 });
 
 function clamp(value, minimum, maximum, fallback) {
@@ -91,6 +92,16 @@ export function reducer(state, action) {
         selectedGarmentId: null
       };
     }
+
+    case ActionTypes.RESTORE_SELECTION:
+      if (!MANNEQUINS.includes(action.mannequin) || !action.outfit || typeof action.outfit !== 'object') return state;
+      return {
+        ...state,
+        mannequin: action.mannequin,
+        activeCategory: GARMENT_CATEGORIES.includes(action.activeCategory) ? action.activeCategory : state.activeCategory,
+        selectedGarmentId: typeof action.selectedGarmentId === 'string' ? action.selectedGarmentId : null,
+        outfits: { ...state.outfits, [action.mannequin]: { ...action.outfit } }
+      };
 
     case ActionTypes.SET_STATUS:
       return { ...state, status: { tone: action.tone ?? 'neutral', message: String(action.message ?? '') } };

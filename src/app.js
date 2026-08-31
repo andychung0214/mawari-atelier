@@ -1,4 +1,9 @@
-import { createUploadGarment, createUploadLifecycle, resolveSearchQuery } from './app-model.js';
+import {
+  createSelectionRollbackRegistry,
+  createUploadGarment,
+  createUploadLifecycle,
+  resolveSearchQuery
+} from './app-model.js';
 import { BUILT_IN_GARMENTS } from './data/catalog.js';
 import { loadState, saveState } from './services/persistence.js';
 import { createObjectUrlManager, decodeImageFile, validateUploadFile } from './services/upload.js';
@@ -33,11 +38,13 @@ function uploadManagerFor(mannequin, category) {
 }
 
 const uploadLifecycle = createUploadLifecycle(uploadManagerFor);
+const selectionRollbacks = createSelectionRollbackRegistry();
 
 const controls = createControls({
   root: document,
   callbacks: {
     onMannequinChange(mannequin) {
+      selectionRollbacks.clearMannequin(store.getState().mannequin);
       store.dispatch({ type: ActionTypes.SET_MANNEQUIN, mannequin });
       dispatchStatus(`已切換為${mannequin === 'woman' ? '女性' : '男性'}模特。`, 'success');
     },
@@ -45,23 +52,23 @@ const controls = createControls({
       store.dispatch({ type: ActionTypes.SET_CATEGORY, category });
     },
     onGarmentSelect(garment) {
-      uploadLifecycle.beforeSelect(store.getState(), garment);
-      store.dispatch({ type: ActionTypes.SELECT_GARMENT, garment });
-      dispatchStatus(`已換上「${garment.name}」。`, 'success');
-      if (garment.source === 'unsplash') {
-        trackUnsplashDownload({
-          accessKey: accessKeyInMemory,
-          downloadLocation: garment.downloadLocation
-        }).then(({ ok }) => {
-          if (!ok) controls.announce('單品已套用，但 Unsplash 使用追蹤暫時無法送出。', 'neutral');
-        });
+      const state = store.getState();
+      const current = state.outfits[state.mannequin][garment.category];
+      if (current?.id === garment.id && current?.imageUrl === garment.imageUrl) {
+        dispatchStatus(`「${garment.name}」已在目前穿搭中。`);
+        return;
       }
+      selectionRollbacks.begin(state, garment);
+      store.dispatch({ type: ActionTypes.SELECT_GARMENT, garment });
+      dispatchStatus(`正在套用「${garment.name}」…`);
     },
     onTransformChange(transform) {
       store.dispatch({ type: ActionTypes.UPDATE_TRANSFORM, transform });
     },
     onRemove() {
-      uploadLifecycle.beforeRemove(store.getState());
+      const state = store.getState();
+      selectionRollbacks.clearSlot(state.mannequin, state.activeCategory);
+      uploadLifecycle.beforeRemove(state);
       store.dispatch({ type: ActionTypes.REMOVE_GARMENT });
       dispatchStatus('已移除目前單品。');
     },
@@ -70,7 +77,9 @@ const controls = createControls({
       dispatchStatus('單品位置已還原。');
     },
     onResetOutfit() {
-      uploadLifecycle.beforeResetOutfit(store.getState());
+      const state = store.getState();
+      selectionRollbacks.clearMannequin(state.mannequin);
+      uploadLifecycle.beforeResetOutfit(state);
       store.dispatch({ type: ActionTypes.RESET_OUTFIT });
       dispatchStatus('目前模特的穿搭已清空。');
     },
@@ -122,9 +131,9 @@ const controls = createControls({
           category: state.activeCategory,
           mannequin: state.mannequin
         });
-        uploadLifecycle.beforeSelect(state, garment);
+        selectionRollbacks.begin(state, garment);
         store.dispatch({ type: ActionTypes.SELECT_GARMENT, garment });
-        dispatchStatus(`已載入「${garment.name}」。重新整理後不會保留本機圖片。`, 'success');
+        dispatchStatus(`正在套用「${garment.name}」…`);
       } catch (error) {
         dispatchStatus(error.message || '圖片無法解碼，請選擇其他檔案。', 'error');
       }
@@ -158,7 +167,43 @@ async function startStudio() {
       onCameraChange(distance) {
         store.dispatch({ type: ActionTypes.SET_CAMERA_DISTANCE, distance });
       },
-      onError(message) {
+      onGarmentReady({ garment }) {
+        const state = store.getState();
+        const previous = selectionRollbacks.settle(state.mannequin, garment);
+        if (!previous) return;
+        uploadLifecycle.beforeSelect({
+          mannequin: previous.mannequin,
+          outfits: { [previous.mannequin]: previous.outfit }
+        }, garment);
+        dispatchStatus(garment.source === 'upload'
+          ? `已載入「${garment.name}」。重新整理後不會保留本機圖片。`
+          : `已換上「${garment.name}」。`, 'success');
+        if (garment.source === 'unsplash') {
+          trackUnsplashDownload({
+            accessKey: accessKeyInMemory,
+            downloadLocation: garment.downloadLocation
+          }).then(({ ok }) => {
+            if (!ok) controls.announce('單品已套用，但 Unsplash 使用追蹤暫時無法送出。', 'neutral');
+          });
+        }
+      },
+      onError(message, detail) {
+        const state = store.getState();
+        const rollback = detail?.garment
+          ? selectionRollbacks.settle(state.mannequin, detail.garment)
+          : null;
+        if (rollback) {
+          if (detail.garment.source === 'upload') {
+            uploadManagerFor(rollback.mannequin, detail.garment.category).clear();
+          }
+          store.dispatch({
+            type: ActionTypes.RESTORE_SELECTION,
+            mannequin: rollback.mannequin,
+            outfit: rollback.outfit,
+            activeCategory: rollback.activeCategory,
+            selectedGarmentId: rollback.selectedGarmentId
+          });
+        }
         dispatchStatus(message, 'error');
       }
     });
@@ -182,6 +227,7 @@ window.addEventListener('beforeunload', () => {
   unsubscribe();
   controls.dispose();
   studio?.dispose();
+  selectionRollbacks.clear();
   uploadManagers.forEach((manager) => manager.clear());
   accessKeyInMemory = '';
 }, { once: true });

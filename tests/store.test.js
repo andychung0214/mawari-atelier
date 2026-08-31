@@ -101,3 +101,23 @@ test('持久化服飾的非法轉換值會回到安全範圍', () => {
     x: 0, y: -0.75, scale: 1.8, rotation: 0, opacity: 0.25
   });
 });
+
+test('載入失敗可原子回復原穿搭與選取狀態', () => {
+  const selected = reducer(createInitialState(), {
+    type: ActionTypes.SELECT_GARMENT,
+    garment: garment('new-pants', 'bottom')
+  });
+  const original = createInitialState();
+
+  const restored = reducer(selected, {
+    type: ActionTypes.RESTORE_SELECTION,
+    mannequin: 'woman',
+    outfit: original.outfits.woman,
+    activeCategory: original.activeCategory,
+    selectedGarmentId: original.selectedGarmentId
+  });
+
+  assert.deepEqual(restored.outfits.woman, original.outfits.woman);
+  assert.equal(restored.activeCategory, 'top');
+  assert.equal(restored.selectedGarmentId, 'top-linen');
+});

@@ -5,7 +5,7 @@ import { createMannequin } from './mannequin.js';
 import { createGarmentLayer } from './garment-layer.js';
 import { createLayerManager } from './layer-manager.js';
 
-export function createStudio({ canvas, onCameraChange = () => {}, onError = () => {} }) {
+export function createStudio({ canvas, onCameraChange = () => {}, onError = () => {}, onGarmentReady = () => {} }) {
   if (!canvas) throw new TypeError('缺少 3D 攝影棚 canvas。');
 
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
@@ -60,7 +60,8 @@ export function createStudio({ canvas, onCameraChange = () => {}, onError = () =
     categories: ['headwear', 'top', 'bottom', 'skirt'],
     createLayer: (garment, anchor) => createGarmentLayer(garment, anchor, requestRender),
     addMesh: (mesh) => scene.add(mesh),
-    onError
+    onError,
+    onReady: onGarmentReady
   });
   let frame = 0;
   let disposed = false;
