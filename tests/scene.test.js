@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Mesh, MeshBasicMaterial, Object3D, PlaneGeometry } from 'three';
+import { Mesh, MeshBasicMaterial, Object3D, PlaneGeometry, Vector3 } from 'three';
 
 import { createMannequin } from '../src/scene/mannequin.js';
 import {
@@ -26,6 +26,30 @@ test('男女模特都提供四個有效服飾錨點', () => {
 
 test('未知模特類型會被拒絕', () => {
   assert.throws(() => createMannequin('robot'), /woman|man/);
+});
+
+test('服飾錨點的整個平面位於對應身體表面之前', () => {
+  for (const type of ['woman', 'man']) {
+    const mannequin = createMannequin(type);
+    mannequin.group.updateMatrixWorld(true);
+    for (const anchor of Object.values(mannequin.anchors)) {
+      const halfHeight = anchor.size[1] / 2;
+      const lower = anchor.position[1] - halfHeight;
+      const upper = anchor.position[1] + halfHeight;
+      let surfaceDepth = -Infinity;
+      for (const mesh of mannequin.group.children) {
+        const positions = mesh.geometry.attributes.position;
+        for (let index = 0; index < positions.count; index += 1) {
+          const vertex = new Vector3().fromBufferAttribute(positions, index).applyMatrix4(mesh.matrixWorld);
+          if (vertex.y >= lower && vertex.y <= upper) surfaceDepth = Math.max(surfaceDepth, vertex.z);
+        }
+      }
+
+      assert.ok(anchor.position[2] >= surfaceDepth + 0.025,
+        `${type} anchor z=${anchor.position[2]} 必須在 body z=${surfaceDepth} 之前`);
+    }
+    mannequin.dispose();
+  }
 });
 
 test('服飾平面中央比兩側更靠前形成淺弧面', () => {

@@ -71,6 +71,7 @@ export function createGarmentLayer(garment, anchorConfig, onTextureReady = () =>
       texture.colorSpace = THREE.SRGBColorSpace;
       texture.anisotropy = 4;
       material.map = texture;
+      material.color.setHex(0xffffff);
       material.opacity = mesh.userData.opacity;
       material.needsUpdate = true;
       onTextureReady();

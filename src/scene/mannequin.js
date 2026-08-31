@@ -2,16 +2,16 @@ import * as THREE from 'three';
 
 const ANCHORS = Object.freeze({
   woman: Object.freeze({
-    headwear: { position: [0, 2.98, 0.2], size: [0.92, 0.62], curve: 0.07 },
-    top: { position: [0, 1.92, 0.36], size: [1.36, 1.24], curve: 0.19 },
-    bottom: { position: [0, 0.76, 0.31], size: [1.08, 1.42], curve: 0.15 },
-    skirt: { position: [0, 1.02, 0.33], size: [1.35, 1.32], curve: 0.18 }
+    headwear: { position: [0, 2.98, 0.36], size: [0.92, 0.62], curve: 0.07 },
+    top: { position: [0, 1.92, 0.7], size: [1.36, 1.24], curve: 0.19 },
+    bottom: { position: [0, 0.76, 0.49], size: [1.08, 1.42], curve: 0.15 },
+    skirt: { position: [0, 1.02, 0.49], size: [1.35, 1.32], curve: 0.18 }
   }),
   man: Object.freeze({
-    headwear: { position: [0, 3.02, 0.21], size: [0.98, 0.66], curve: 0.08 },
-    top: { position: [0, 1.94, 0.38], size: [1.52, 1.3], curve: 0.21 },
-    bottom: { position: [0, 0.77, 0.32], size: [1.18, 1.46], curve: 0.16 },
-    skirt: { position: [0, 1.02, 0.34], size: [1.42, 1.34], curve: 0.19 }
+    headwear: { position: [0, 3.02, 0.37], size: [0.98, 0.66], curve: 0.08 },
+    top: { position: [0, 1.94, 0.7], size: [1.52, 1.3], curve: 0.21 },
+    bottom: { position: [0, 0.77, 0.49], size: [1.18, 1.46], curve: 0.16 },
+    skirt: { position: [0, 1.02, 0.49], size: [1.42, 1.34], curve: 0.19 }
   })
 });
 
