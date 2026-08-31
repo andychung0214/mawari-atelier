@@ -55,10 +55,15 @@ export function createSelectionRollbackRegistry() {
   const slotKey = (mannequin, category) => `${mannequin}:${category}`;
   return {
     begin(state, garment) {
+      const affectedCategories = ['bottom', 'skirt'].includes(garment.category)
+        ? ['bottom', 'skirt']
+        : [garment.category];
+      const outfit = { ...state.outfits[state.mannequin] };
       records.set(slotKey(state.mannequin, garment.category), {
         candidateKey: candidateKey(garment),
         mannequin: state.mannequin,
-        outfit: { ...state.outfits[state.mannequin] },
+        outfit,
+        slots: Object.fromEntries(affectedCategories.map((category) => [category, outfit[category]])),
         activeCategory: state.activeCategory,
         selectedGarmentId: state.selectedGarmentId
       });

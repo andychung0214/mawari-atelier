@@ -44,18 +44,43 @@ export async function decodeImageFile(file) {
 
 export function createObjectUrlManager(urlApi = globalThis.URL) {
   let current = null;
+  let staged = null;
+  function revoke(url) {
+    if (url) urlApi.revokeObjectURL(url);
+  }
   return {
-    replace(file) {
-      if (current) urlApi.revokeObjectURL(current);
-      current = urlApi.createObjectURL(file);
+    stage(file) {
+      revoke(staged);
+      staged = urlApi.createObjectURL(file);
+      return staged;
+    },
+    commit(url = staged) {
+      if (!staged || url !== staged) return current;
+      revoke(current);
+      current = staged;
+      staged = null;
       return current;
     },
+    rollback(url = staged) {
+      if (!staged || url !== staged) return;
+      revoke(staged);
+      staged = null;
+    },
+    replace(file) {
+      const url = this.stage(file);
+      return this.commit(url);
+    },
     clear() {
-      if (current) urlApi.revokeObjectURL(current);
+      revoke(staged);
+      if (current !== staged) revoke(current);
+      staged = null;
       current = null;
     },
     get current() {
       return current;
+    },
+    get staged() {
+      return staged;
     }
   };
 }

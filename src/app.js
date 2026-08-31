@@ -124,7 +124,7 @@ const controls = createControls({
         await decodeImageFile(file);
         const state = store.getState();
         const manager = uploadManagerFor(state.mannequin, state.activeCategory);
-        const imageUrl = manager.replace(file);
+        const imageUrl = manager.stage(file);
         const garment = createUploadGarment({
           file,
           imageUrl,
@@ -171,6 +171,9 @@ async function startStudio() {
         const state = store.getState();
         const previous = selectionRollbacks.settle(state.mannequin, garment);
         if (!previous) return;
+        if (garment.source === 'upload') {
+          uploadManagerFor(previous.mannequin, garment.category).commit(garment.imageUrl);
+        }
         uploadLifecycle.beforeSelect({
           mannequin: previous.mannequin,
           outfits: { [previous.mannequin]: previous.outfit }
@@ -194,12 +197,13 @@ async function startStudio() {
           : null;
         if (rollback) {
           if (detail.garment.source === 'upload') {
-            uploadManagerFor(rollback.mannequin, detail.garment.category).clear();
+            uploadManagerFor(rollback.mannequin, detail.garment.category).rollback(detail.garment.imageUrl);
           }
           store.dispatch({
             type: ActionTypes.RESTORE_SELECTION,
             mannequin: rollback.mannequin,
-            outfit: rollback.outfit,
+            failedGarment: detail.garment,
+            slots: rollback.slots,
             activeCategory: rollback.activeCategory,
             selectedGarmentId: rollback.selectedGarmentId
           });

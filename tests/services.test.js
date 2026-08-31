@@ -115,6 +115,28 @@ test('Object URL 替換與清除會撤銷舊資源', () => {
   assert.equal(manager.current, null);
 });
 
+test('Object URL 候選可提交或回滾而不提前撤銷目前資源', () => {
+  const revoked = [];
+  let sequence = 0;
+  const manager = createObjectUrlManager({
+    createObjectURL() { sequence += 1; return `blob:stage-${sequence}`; },
+    revokeObjectURL(url) { revoked.push(url); }
+  });
+
+  const first = manager.stage({});
+  manager.commit(first);
+  const failed = manager.stage({});
+  manager.rollback(failed);
+
+  assert.equal(manager.current, first);
+  assert.deepEqual(revoked, [failed]);
+
+  const next = manager.stage({});
+  manager.commit(next);
+  assert.equal(manager.current, next);
+  assert.deepEqual(revoked, [failed, first]);
+});
+
 test('Unsplash 搜尋 URL 使用 portrait 與高內容過濾', () => {
   const url = new URL(buildSearchUrl({ query: 'linen top', page: 2, perPage: 12 }));
 

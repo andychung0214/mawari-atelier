@@ -112,7 +112,8 @@ test('載入失敗可原子回復原穿搭與選取狀態', () => {
   const restored = reducer(selected, {
     type: ActionTypes.RESTORE_SELECTION,
     mannequin: 'woman',
-    outfit: original.outfits.woman,
+    failedGarment: selected.outfits.woman.bottom,
+    slots: { bottom: original.outfits.woman.bottom, skirt: original.outfits.woman.skirt },
     activeCategory: original.activeCategory,
     selectedGarmentId: original.selectedGarmentId
   });
@@ -120,4 +121,30 @@ test('載入失敗可原子回復原穿搭與選取狀態', () => {
   assert.deepEqual(restored.outfits.woman, original.outfits.woman);
   assert.equal(restored.activeCategory, 'top');
   assert.equal(restored.selectedGarmentId, 'top-linen');
+});
+
+test('回復失敗上衣不覆蓋稍後成功的裙子選擇', () => {
+  const original = createInitialState();
+  const pendingTop = reducer(original, {
+    type: ActionTypes.SELECT_GARMENT,
+    garment: garment('broken-top', 'top')
+  });
+  const withNewSkirt = reducer(pendingTop, {
+    type: ActionTypes.SELECT_GARMENT,
+    garment: garment('skirt-new', 'skirt')
+  });
+
+  const restored = reducer(withNewSkirt, {
+    type: ActionTypes.RESTORE_SELECTION,
+    mannequin: 'woman',
+    failedGarment: pendingTop.outfits.woman.top,
+    slots: { top: original.outfits.woman.top },
+    activeCategory: original.activeCategory,
+    selectedGarmentId: original.selectedGarmentId
+  });
+
+  assert.equal(restored.outfits.woman.top.id, 'top-linen');
+  assert.equal(restored.outfits.woman.skirt.id, 'skirt-new');
+  assert.equal(restored.activeCategory, 'skirt');
+  assert.equal(restored.selectedGarmentId, 'skirt-new');
 });

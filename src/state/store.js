@@ -94,14 +94,28 @@ export function reducer(state, action) {
     }
 
     case ActionTypes.RESTORE_SELECTION:
-      if (!MANNEQUINS.includes(action.mannequin) || !action.outfit || typeof action.outfit !== 'object') return state;
-      return {
-        ...state,
-        mannequin: action.mannequin,
-        activeCategory: GARMENT_CATEGORIES.includes(action.activeCategory) ? action.activeCategory : state.activeCategory,
-        selectedGarmentId: typeof action.selectedGarmentId === 'string' ? action.selectedGarmentId : null,
-        outfits: { ...state.outfits, [action.mannequin]: { ...action.outfit } }
-      };
+      if (!MANNEQUINS.includes(action.mannequin) || !action.slots || typeof action.slots !== 'object') return state;
+      if (!action.failedGarment || !GARMENT_CATEGORIES.includes(action.failedGarment.category)) return state;
+      {
+        const current = state.outfits[action.mannequin][action.failedGarment.category];
+        if (current?.id !== action.failedGarment.id || current?.imageUrl !== action.failedGarment.imageUrl) return state;
+        const restoreUi = state.mannequin === action.mannequin
+          && state.activeCategory === action.failedGarment.category
+          && state.selectedGarmentId === action.failedGarment.id;
+        return {
+          ...state,
+          activeCategory: restoreUi && GARMENT_CATEGORIES.includes(action.activeCategory)
+            ? action.activeCategory
+            : state.activeCategory,
+          selectedGarmentId: restoreUi
+            ? (typeof action.selectedGarmentId === 'string' ? action.selectedGarmentId : null)
+            : state.selectedGarmentId,
+          outfits: {
+            ...state.outfits,
+            [action.mannequin]: { ...state.outfits[action.mannequin], ...action.slots }
+          }
+        };
+      }
 
     case ActionTypes.SET_STATUS:
       return { ...state, status: { tone: action.tone ?? 'neutral', message: String(action.message ?? '') } };

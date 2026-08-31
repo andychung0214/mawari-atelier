@@ -67,8 +67,10 @@ test('單品載入失敗可取回選取前的完整穿搭快照', () => {
   registry.begin(state, candidate);
   const rollback = registry.settle('woman', candidate);
 
-  assert.deepEqual(rollback.outfit, state.outfits.woman);
-  assert.notStrictEqual(rollback.outfit, state.outfits.woman);
+  assert.deepEqual(rollback.slots, {
+    bottom: null,
+    skirt: state.outfits.woman.skirt
+  });
   assert.equal(rollback.activeCategory, 'skirt');
   assert.equal(rollback.selectedGarmentId, 'old-skirt');
   assert.equal(registry.settle('woman', candidate), null);
