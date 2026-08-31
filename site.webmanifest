@@ -1,0 +1,11 @@
+{
+  "name": "Mawari Atelier｜迴身衣研所",
+  "short_name": "Mawari Atelier",
+  "description": "可旋轉與微調服飾的立體虛擬穿搭沙盒。",
+  "lang": "zh-Hant",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#F3F0E8",
+  "theme_color": "#1E2524"
+}
