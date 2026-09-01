@@ -58,7 +58,11 @@ const controls = createControls({
         dispatchStatus(`「${garment.name}」已在目前穿搭中。`);
         return;
       }
-      selectionRollbacks.begin(state, garment);
+      const transition = selectionRollbacks.begin(state, garment);
+      if (transition.replacedGarment?.source === 'upload') {
+        uploadManagerFor(state.mannequin, transition.replacedGarment.category)
+          .rollback(transition.replacedGarment.imageUrl);
+      }
       store.dispatch({ type: ActionTypes.SELECT_GARMENT, garment });
       dispatchStatus(`正在套用「${garment.name}」…`);
     },

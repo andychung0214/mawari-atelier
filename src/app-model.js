@@ -52,21 +52,31 @@ function candidateKey(garment) {
 
 export function createSelectionRollbackRegistry() {
   const records = new Map();
-  const slotKey = (mannequin, category) => `${mannequin}:${category}`;
+  const slotKey = (mannequin, category) => `${mannequin}:${['bottom', 'skirt'].includes(category) ? 'lower' : category}`;
   return {
     begin(state, garment) {
+      const key = slotKey(state.mannequin, garment.category);
+      const existing = records.get(key);
+      if (existing) {
+        const replacedGarment = existing.candidateGarment;
+        existing.candidateKey = candidateKey(garment);
+        existing.candidateGarment = garment;
+        return { replacedGarment };
+      }
       const affectedCategories = ['bottom', 'skirt'].includes(garment.category)
         ? ['bottom', 'skirt']
         : [garment.category];
       const outfit = { ...state.outfits[state.mannequin] };
-      records.set(slotKey(state.mannequin, garment.category), {
+      records.set(key, {
         candidateKey: candidateKey(garment),
+        candidateGarment: garment,
         mannequin: state.mannequin,
         outfit,
         slots: Object.fromEntries(affectedCategories.map((category) => [category, outfit[category]])),
         activeCategory: state.activeCategory,
         selectedGarmentId: state.selectedGarmentId
       });
+      return { replacedGarment: null };
     },
     settle(mannequin, garment) {
       const key = slotKey(mannequin, garment.category);
@@ -79,7 +89,7 @@ export function createSelectionRollbackRegistry() {
       records.delete(slotKey(mannequin, category));
     },
     clearMannequin(mannequin) {
-      for (const category of ['headwear', 'top', 'bottom', 'skirt']) {
+      for (const category of ['headwear', 'top', 'lower']) {
         records.delete(slotKey(mannequin, category));
       }
     },

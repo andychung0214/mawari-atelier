@@ -74,6 +74,7 @@ export function createLayerManager({ categories, createLayer, addMesh, onError =
           if (candidate?.key !== key) {
             disposeRecord(candidate);
             pending.delete(category);
+            if (candidate) onReady({ category, garment, reused: true });
           }
           continue;
         }

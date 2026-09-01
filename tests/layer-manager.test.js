@@ -55,3 +55,27 @@ test('候選圖片成功前保留既有圖層，失敗後不重試相同單品',
   assert.equal(errors[0][1].activeGarment.id, 'original');
   assert.equal(manager.getActiveId('top'), 'original');
 });
+
+test('候選載入中改回已啟用單品會取消候選並回報 ready', async () => {
+  const waits = new Map();
+  const ready = [];
+  const disposed = [];
+  const manager = createLayerManager({
+    categories: ['top'], addMesh() {}, onReady(detail) { ready.push(detail.garment.id); },
+    createLayer(item) {
+      const wait = deferred();
+      waits.set(item.id, wait);
+      return { mesh: {}, ready: wait.promise, updateTransform() {}, dispose() { disposed.push(item.id); } };
+    }
+  });
+  manager.sync({ top: garment('A') }, { top: {} });
+  waits.get('A').resolve();
+  await Promise.resolve();
+  manager.sync({ top: garment('B') }, { top: {} });
+
+  manager.sync({ top: garment('A') }, { top: {} });
+
+  assert.deepEqual(ready, ['A', 'A']);
+  assert.deepEqual(disposed, ['B']);
+  assert.equal(manager.getActiveId('top'), 'A');
+});

@@ -75,3 +75,47 @@ test('單品載入失敗可取回選取前的完整穿搭快照', () => {
   assert.equal(rollback.selectedGarmentId, 'old-skirt');
   assert.equal(registry.settle('woman', candidate), null);
 });
+
+test('同 slot 候選取代時沿用最後已提交快照', () => {
+  const registry = createSelectionRollbackRegistry();
+  const stable = {
+    mannequin: 'woman', activeCategory: 'top', selectedGarmentId: 'stable-top',
+    outfits: { woman: { headwear: null, top: { id: 'stable-top', imageUrl: './stable.png' }, bottom: null, skirt: null } }
+  };
+  const pending = { id: 'pending-top', category: 'top', imageUrl: 'blob:pending', source: 'upload' };
+  const replacement = { id: 'replacement-top', category: 'top', imageUrl: './replacement.png', source: 'built-in' };
+  registry.begin(stable, pending);
+  const pendingState = {
+    ...stable,
+    selectedGarmentId: pending.id,
+    outfits: { woman: { ...stable.outfits.woman, top: pending } }
+  };
+
+  const transition = registry.begin(pendingState, replacement);
+  const rollback = registry.settle('woman', replacement);
+
+  assert.equal(transition.replacedGarment.id, 'pending-top');
+  assert.equal(rollback.slots.top.id, 'stable-top');
+});
+
+test('褲子與裙子候選共用同一個下身交易', () => {
+  const registry = createSelectionRollbackRegistry();
+  const stable = {
+    mannequin: 'woman', activeCategory: 'skirt', selectedGarmentId: 'stable-skirt',
+    outfits: { woman: { headwear: null, top: null, bottom: null, skirt: { id: 'stable-skirt', imageUrl: './skirt.png' } } }
+  };
+  const pants = { id: 'pending-pants', category: 'bottom', imageUrl: 'blob:pants', source: 'upload' };
+  const skirt = { id: 'next-skirt', category: 'skirt', imageUrl: './next-skirt.png', source: 'built-in' };
+  registry.begin(stable, pants);
+
+  const transition = registry.begin({
+    ...stable,
+    activeCategory: 'bottom',
+    outfits: { woman: { ...stable.outfits.woman, bottom: pants, skirt: null } }
+  }, skirt);
+  const rollback = registry.settle('woman', skirt);
+
+  assert.equal(transition.replacedGarment.id, 'pending-pants');
+  assert.equal(rollback.slots.skirt.id, 'stable-skirt');
+  assert.equal(rollback.slots.bottom, null);
+});
