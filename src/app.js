@@ -59,10 +59,7 @@ const controls = createControls({
         return;
       }
       const transition = selectionRollbacks.begin(state, garment);
-      if (transition.replacedGarment?.source === 'upload') {
-        uploadManagerFor(state.mannequin, transition.replacedGarment.category)
-          .rollback(transition.replacedGarment.imageUrl);
-      }
+      uploadLifecycle.rollbackReplacedCandidate(state.mannequin, transition.replacedGarment);
       store.dispatch({ type: ActionTypes.SELECT_GARMENT, garment });
       dispatchStatus(`正在套用「${garment.name}」…`);
     },
@@ -135,7 +132,8 @@ const controls = createControls({
           category: state.activeCategory,
           mannequin: state.mannequin
         });
-        selectionRollbacks.begin(state, garment);
+        const transition = selectionRollbacks.begin(state, garment);
+        uploadLifecycle.rollbackReplacedCandidate(state.mannequin, transition.replacedGarment);
         store.dispatch({ type: ActionTypes.SELECT_GARMENT, garment });
         dispatchStatus(`正在套用「${garment.name}」…`);
       } catch (error) {

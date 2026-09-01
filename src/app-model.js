@@ -42,6 +42,11 @@ export function createUploadLifecycle(getManager) {
       for (const category of ['headwear', 'top', 'bottom', 'skirt']) {
         clearIfUpload(state, state.mannequin, category);
       }
+    },
+    rollbackReplacedCandidate(mannequin, garment) {
+      if (garment?.source === 'upload') {
+        getManager(mannequin, garment.category).rollback(garment.imageUrl);
+      }
     }
   };
 }

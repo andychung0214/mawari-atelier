@@ -56,6 +56,21 @@ test('替換、互斥、移除與清空時立即撤銷對應上傳資源', () =>
   ]);
 });
 
+test('跨褲裙候選取代時回滾被取代的上傳網址', () => {
+  const rolledBack = [];
+  const lifecycle = createUploadLifecycle((mannequin, category) => ({
+    rollback(imageUrl) { rolledBack.push([mannequin, category, imageUrl]); }
+  }));
+  const replaced = {
+    id: 'upload-pants', category: 'bottom', source: 'upload', imageUrl: 'blob:pants'
+  };
+
+  assert.equal(typeof lifecycle.rollbackReplacedCandidate, 'function');
+  lifecycle.rollbackReplacedCandidate('woman', replaced);
+
+  assert.deepEqual(rolledBack, [['woman', 'bottom', 'blob:pants']]);
+});
+
 test('單品載入失敗可取回選取前的完整穿搭快照', () => {
   const registry = createSelectionRollbackRegistry();
   const state = {

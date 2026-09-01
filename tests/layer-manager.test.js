@@ -10,8 +10,8 @@ function deferred() {
   return { promise, resolve, reject };
 }
 
-function garment(id) {
-  return { id, category: 'top', imageUrl: `./${id}.png`, transform: { scale: 1 } };
+function garment(id, category = 'top') {
+  return { id, category, imageUrl: `./${id}.png`, transform: { scale: 1 } };
 }
 
 test('候選圖片成功前保留既有圖層，失敗後不重試相同單品', async () => {
@@ -78,4 +78,32 @@ test('候選載入中改回已啟用單品會取消候選並回報 ready', async
   assert.deepEqual(ready, ['A', 'A']);
   assert.deepEqual(disposed, ['B']);
   assert.equal(manager.getActiveId('top'), 'A');
+});
+
+test('褲裙互換時候選成功前保留既有下身圖層', async () => {
+  const waits = new Map();
+  const disposed = [];
+  const manager = createLayerManager({
+    categories: ['bottom', 'skirt'],
+    addMesh() {},
+    createLayer(item) {
+      const wait = deferred();
+      waits.set(item.id, wait);
+      return { mesh: {}, ready: wait.promise, updateTransform() {}, dispose() { disposed.push(item.id); } };
+    }
+  });
+  const skirt = garment('skirt-A', 'skirt');
+  const pants = garment('pants-B', 'bottom');
+  manager.sync({ bottom: null, skirt }, { bottom: {}, skirt: {} });
+  waits.get('skirt-A').resolve();
+  await Promise.resolve();
+
+  manager.sync({ bottom: pants, skirt: null }, { bottom: {}, skirt: {} });
+
+  assert.deepEqual(disposed, []);
+  assert.equal(manager.getActiveId('skirt'), 'skirt-A');
+  waits.get('pants-B').resolve();
+  await Promise.resolve();
+  assert.deepEqual(disposed, ['skirt-A']);
+  assert.equal(manager.getActiveId('bottom'), 'pants-B');
 });
