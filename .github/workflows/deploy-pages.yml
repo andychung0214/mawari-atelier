@@ -1,0 +1,63 @@
+name: Deploy GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 取出程式碼
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: 設定 Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: 安裝鎖定依賴
+        run: npm ci
+
+      - name: 執行測試
+        run: npm test
+
+      - name: 準備靜態網站產物
+        shell: bash
+        run: |
+          mkdir _site
+          cp -R index.html styles src assets site.webmanifest robots.txt sitemap.xml LICENSE _site/
+          touch _site/.nojekyll
+
+      - name: 上傳 GitHub Pages 產物
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: 設定 GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: 部署 GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

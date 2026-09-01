@@ -77,7 +77,9 @@ npm test
 
 專案不需建構，可將以下內容原樣部署至 GitHub Pages、Cloudflare Pages、Netlify 或任意靜態主機：`index.html`、`styles/`、`src/`、`assets/`、`robots.txt`、`sitemap.xml`、`site.webmanifest`。
 
-GitHub Pages 可在儲存庫 Settings → Pages 選擇從預設分支根目錄發佈。部署到其他網域時，請同步更新 `index.html` 的 canonical／Open Graph URL，以及 `sitemap.xml` 的網址。
+正式展示站：<https://andychung0214.github.io/mawari-atelier/>
+
+`.github/workflows/deploy-pages.yml` 會在每次推送至 `main` 時先安裝鎖定依賴並執行測試，再將必要的 HTML、CSS、JavaScript、SVG 與網站中繼資料部署至 GitHub Pages。部署產物不包含 `node_modules`、測試報告、`.env` 或其他機密檔案。部署到其他網域時，請同步更新 `index.html` 的 canonical／Open Graph URL，以及 `sitemap.xml` 的網址。
 
 ## 已知限制
 
