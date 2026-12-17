@@ -25,7 +25,7 @@ export function createStudio({ canvas, onCameraChange = () => {}, onError = () =
   controls.maxDistance = 8.5;
   controls.minPolarAngle = Math.PI * 0.28;
   controls.maxPolarAngle = Math.PI * 0.72;
-  controls.target.set(0, 1.45, 0);
+  controls.target.set(0, 1.53, 0);
 
   scene.add(new THREE.HemisphereLight(0xfffdf6, 0x7a817c, 2.1));
   const key = new THREE.DirectionalLight(0xfff1d8, 4.2);
@@ -111,7 +111,7 @@ export function createStudio({ canvas, onCameraChange = () => {}, onError = () =
 
   function resetCamera(distance = 5.6) {
     camera.position.set(0, 1.55, Math.min(8.5, Math.max(3.2, distance)));
-    controls.target.set(0, 1.45, 0);
+    controls.target.set(0, 1.53, 0);
     controls.update();
     onCameraChange(camera.position.distanceTo(controls.target));
     requestRender();

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { sculpt } from './forms.js';
 
 const ANCHORS = Object.freeze({
   woman: Object.freeze({
@@ -15,69 +16,17 @@ const ANCHORS = Object.freeze({
   })
 });
 
-function material(color, roughness = 0.72) {
-  return new THREE.MeshPhysicalMaterial({
-    color,
-    roughness,
-    metalness: 0,
-    clearcoat: 0.08,
-    clearcoatRoughness: 0.8
-  });
-}
-
-function addMesh(group, geometry, bodyMaterial, position, scale = [1, 1, 1], rotation = [0, 0, 0]) {
-  const mesh = new THREE.Mesh(geometry, bodyMaterial.clone());
-  mesh.position.set(...position);
-  mesh.scale.set(...scale);
-  mesh.rotation.set(...rotation);
-  mesh.castShadow = true;
-  mesh.receiveShadow = true;
-  group.add(mesh);
-  return mesh;
-}
-
-function createTorsoGeometry(type) {
-  const radii = type === 'woman'
-    ? [[0.35, -0.62], [0.43, -0.42], [0.38, -0.14], [0.47, 0.18], [0.56, 0.48], [0.43, 0.64]]
-    : [[0.39, -0.64], [0.45, -0.44], [0.47, -0.08], [0.57, 0.25], [0.64, 0.52], [0.46, 0.66]];
-  const points = radii.map(([radius, y]) => new THREE.Vector2(radius, y));
-  return new THREE.LatheGeometry(points, 40);
-}
-
 export function createMannequin(type = 'woman') {
-  if (!Object.hasOwn(ANCHORS, type)) {
-    throw new RangeError('模特類型必須是 woman 或 man。');
-  }
-
+  if (!Object.hasOwn(ANCHORS,type)) throw new RangeError('模特類型必須是 woman 或 man。');
   const group = new THREE.Group();
-  group.name = `mannequin-${type}`;
-  const body = material(type === 'woman' ? 0xd9d2c4 : 0xd4cec2);
-  const joint = material(0xc9c1b4, 0.82);
-
-  addMesh(group, new THREE.SphereGeometry(0.31, 40, 28), body, [0, 2.88, 0], [0.9, 1.08, 0.92]);
-  addMesh(group, new THREE.CylinderGeometry(0.105, 0.125, 0.25, 24), joint, [0, 2.56, 0]);
-  addMesh(group, createTorsoGeometry(type), body, [0, 1.91, 0]);
-  addMesh(group, new THREE.SphereGeometry(0.42, 32, 20), body, [0, 1.23, 0], type === 'woman' ? [1.1, 0.72, 0.78] : [1.05, 0.7, 0.8]);
-
-  const shoulderX = type === 'woman' ? 0.52 : 0.61;
-  for (const side of [-1, 1]) {
-    addMesh(group, new THREE.CapsuleGeometry(0.1, 0.78, 8, 18), body, [side * shoulderX, 1.88, 0], [1, 1, 1], [0, 0, side * -0.07]);
-    addMesh(group, new THREE.SphereGeometry(0.105, 20, 14), joint, [side * shoulderX, 1.36, 0]);
-    addMesh(group, new THREE.CapsuleGeometry(0.09, 0.66, 8, 18), body, [side * shoulderX, 1.04, 0.01]);
-    addMesh(group, new THREE.SphereGeometry(0.11, 20, 14), joint, [side * shoulderX, 0.6, 0.03], [0.72, 1.1, 0.8]);
-
-    const hipX = type === 'woman' ? 0.24 : 0.26;
-    addMesh(group, new THREE.CapsuleGeometry(0.145, 0.9, 8, 20), body, [side * hipX, 0.69, 0]);
-    addMesh(group, new THREE.SphereGeometry(0.14, 20, 14), joint, [side * hipX, 0.12, 0]);
-    addMesh(group, new THREE.BoxGeometry(0.3, 0.12, 0.54), body, [side * hipX, 0.03, 0.12], [1, 1, 1]);
-  }
-
-  body.dispose();
-  joint.dispose();
+  group.name = 'mannequin-' + type;
+  sculpt(group,type === 'man');
+  const anchors = structuredClone(ANCHORS[type]);
+  for (const anchor of Object.values(anchors)) anchor.type = type;
 
   return {
     group,
-    anchors: structuredClone(ANCHORS[type]),
+    anchors,
     dispose() {
       group.traverse((object) => {
         if (!object.isMesh) return;

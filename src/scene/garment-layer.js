@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { tailor } from './wardrobe.js';
+import { findBuiltInGarment } from '../data/catalog.js';
 
 export function createCurvedPlaneGeometry(width, height, curve = 0.15) {
   const geometry = new THREE.PlaneGeometry(width, height, 12, 12);
@@ -51,6 +53,14 @@ export function disposeObject3D(root) {
 }
 
 export function createGarmentLayer(garment, anchorConfig, onTextureReady = () => {}, textureLoader = new THREE.TextureLoader()) {
+  const pattern = garment.source === 'built-in' && findBuiltInGarment(garment.id);
+  if (pattern) {
+    const layer = tailor({...pattern, transform:garment.transform},anchorConfig);
+    return {...layer, dispose() {
+      layer.mesh.removeFromParent();
+      disposeObject3D(layer.mesh);
+    }};
+  }
   const geometry = createCurvedPlaneGeometry(...anchorConfig.size, anchorConfig.curve);
   const frontMaterial = new THREE.MeshPhysicalMaterial({
     color: 0xffffff,
